@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react';
-import { getSessions, deleteSession, renameSession } from '../lib/db';
-import type { Session } from '../lib/types';
+import { useEffect, useState, useCallback } from 'react';
+import { getSessions, deleteSession, renameSession, searchBookmarks } from '../lib/db';
+import type { Session, SearchResult } from '../lib/types';
 import './Sessions.css';
 
 export default function Sessions() {
@@ -9,8 +9,27 @@ export default function Sessions() {
   const [error, setError] = useState('');
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editName, setEditName] = useState('');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [searchResults, setSearchResults] = useState<SearchResult[] | null>(null);
+  const [searchLoading, setSearchLoading] = useState(false);
 
   useEffect(() => { load(); }, []);
+
+  // Debounced search
+  useEffect(() => {
+    if (!searchQuery.trim()) { setSearchResults(null); return; }
+    const id = setTimeout(async () => {
+      setSearchLoading(true);
+      try {
+        setSearchResults(await searchBookmarks(searchQuery.trim()));
+      } catch {
+        // silent fail
+      } finally {
+        setSearchLoading(false);
+      }
+    }, 350);
+    return () => clearTimeout(id);
+  }, [searchQuery]);
 
   async function load() {
     try {
@@ -40,6 +59,18 @@ export default function Sessions() {
     setEditName(s.name);
   }
 
+  // Group search results by session
+  const groupedResults = useCallback(() => {
+    if (!searchResults) return [];
+    const map = new Map<string, { session: SearchResult['categories']['sessions']; results: SearchResult[] }>();
+    for (const r of searchResults) {
+      const sid = r.categories.sessions.id;
+      if (!map.has(sid)) map.set(sid, { session: r.categories.sessions, results: [] });
+      map.get(sid)!.results.push(r);
+    }
+    return Array.from(map.values());
+  }, [searchResults]);
+
   if (loading) return <div className="page-center"><div className="spinner" /></div>;
   if (error) return <div className="page-center"><p className="error-text">{error}</p></div>;
 
@@ -50,7 +81,44 @@ export default function Sessions() {
         <p className="page-subtitle">{sessions.length} saved session{sessions.length !== 1 ? 's' : ''}</p>
       </header>
 
-      {sessions.length === 0 ? (
+      <div className="search-bar">
+        <input
+          className="search-input"
+          type="search"
+          placeholder="Search bookmarks across all sessions…"
+          value={searchQuery}
+          onChange={e => setSearchQuery(e.target.value)}
+        />
+      </div>
+
+      {searchQuery.trim() ? (
+        <div className="search-results">
+          {searchLoading && <div className="page-center"><div className="spinner" /></div>}
+          {!searchLoading && searchResults !== null && searchResults.length === 0 && (
+            <p className="empty-text">No bookmarks found for "{searchQuery}".</p>
+          )}
+          {!searchLoading && groupedResults().map(({ session, results }) => (
+            <div key={session.id} className="search-group">
+              <div className="search-group-header">
+                <span className="search-group-name">{session.name}</span>
+                <span className="search-group-date">{new Date(session.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}</span>
+              </div>
+              <ul className="search-result-list">
+                {results.map(r => (
+                  <li key={r.id} className="search-result-item">
+                    <div className="search-result-meta">{r.categories.name}</div>
+                    <a className="search-result-title" href={r.url} target="_blank" rel="noopener noreferrer">
+                      {r.favicon && <img className="search-result-favicon" src={r.favicon} alt="" onError={e => (e.currentTarget.style.display = 'none')} />}
+                      {r.title || r.url}
+                    </a>
+                    <div className="search-result-url">{r.url}</div>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </div>
+      ) : sessions.length === 0 ? (
         <div className="page-center">
           <p className="empty-text">No sessions yet. Use the Chrome extension to save your first session.</p>
         </div>

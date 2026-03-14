@@ -23,3 +23,20 @@ export type Bookmark = {
 export type SessionWithCategories = Session & {
   categories: (Category & { bookmarks: Bookmark[] })[];
 };
+
+export type SearchResult = {
+  id: string;
+  url: string;
+  title: string;
+  favicon: string | null;
+  created_at: string;
+  categories: {
+    id: string;
+    name: string;
+    sessions: {
+      id: string;
+      name: string;
+      created_at: string;
+    };
+  };
+};
