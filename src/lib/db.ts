@@ -30,6 +30,16 @@ export async function renameSession(id: string, name: string): Promise<void> {
   if (error) throw error;
 }
 
+export async function getRecentBookmarks(): Promise<SearchResult[]> {
+  const { data, error } = await supabase
+    .from('bookmarks')
+    .select('id, url, title, favicon, created_at, categories!inner(id, name, sessions!inner(id, name, created_at))')
+    .order('created_at', { ascending: false })
+    .limit(50);
+  if (error) throw error;
+  return data as unknown as SearchResult[];
+}
+
 export async function searchBookmarks(query: string): Promise<SearchResult[]> {
   const { data, error } = await supabase
     .from('bookmarks')

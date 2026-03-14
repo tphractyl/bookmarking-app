@@ -1,5 +1,5 @@
 import { useEffect, useState, useCallback } from 'react';
-import { getSessions, deleteSession, renameSession, searchBookmarks } from '../lib/db';
+import { getSessions, deleteSession, renameSession, searchBookmarks, getRecentBookmarks } from '../lib/db';
 import type { Session, SearchResult } from '../lib/types';
 import './Sessions.css';
 
@@ -12,8 +12,9 @@ export default function Sessions() {
   const [searchQuery, setSearchQuery] = useState('');
   const [searchResults, setSearchResults] = useState<SearchResult[] | null>(null);
   const [searchLoading, setSearchLoading] = useState(false);
+  const [recentBookmarks, setRecentBookmarks] = useState<SearchResult[]>([]);
 
-  useEffect(() => { load(); }, []);
+  useEffect(() => { load(); getRecentBookmarks().then(setRecentBookmarks).catch(() => {}); }, []);
 
   // Debounced search
   useEffect(() => {
@@ -118,12 +119,39 @@ export default function Sessions() {
             </div>
           ))}
         </div>
-      ) : sessions.length === 0 ? (
-        <div className="page-center">
-          <p className="empty-text">No sessions yet. Use the Chrome extension to save your first session.</p>
-        </div>
       ) : (
-        <ul className="session-list">
+        <>
+          {recentBookmarks.length > 0 && (
+            <section className="recent-section">
+              <h2 className="section-title">Recently Saved</h2>
+              <ul className="recent-list">
+                {recentBookmarks.map(r => (
+                  <li key={r.id} className="recent-item">
+                    {r.favicon && <img className="search-result-favicon" src={r.favicon} alt="" onError={e => (e.currentTarget.style.display = 'none')} />}
+                    <div className="recent-item-body">
+                      <a className="recent-item-title" href={r.url} target="_blank" rel="noopener noreferrer">{r.title || r.url}</a>
+                      <div className="recent-item-meta">
+                        <span>{r.categories.sessions.name}</span>
+                        <span className="dot">·</span>
+                        <span>{r.categories.name}</span>
+                        <span className="dot">·</span>
+                        <span>{new Date(r.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}</span>
+                      </div>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+
+          {sessions.length === 0 ? (
+            <div className="page-center">
+              <p className="empty-text">No sessions yet. Use the Chrome extension to save your first session.</p>
+            </div>
+          ) : (
+            <>
+              <h2 className="section-title">All Sessions</h2>
+              <ul className="session-list">
           {sessions.map(s => (
             <li key={s.id} className="session-card">
               <div className="session-info">
@@ -158,7 +186,10 @@ export default function Sessions() {
               </div>
             </li>
           ))}
-        </ul>
+              </ul>
+            </>
+          )}
+        </>
       )}
     </div>
   );
