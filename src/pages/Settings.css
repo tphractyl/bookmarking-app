@@ -1,0 +1,30 @@
+.settings-page {
+  padding: 32px 40px;
+  max-width: 600px;
+}
+
+.settings-section {
+  margin-bottom: 32px;
+}
+
+.settings-heading {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text);
+  margin-bottom: 8px;
+}
+
+.settings-desc {
+  font-size: 13px;
+  color: var(--muted);
+  line-height: 1.7;
+}
+
+.settings-desc code {
+  font-family: 'Menlo', 'Consolas', monospace;
+  font-size: 12px;
+  background: #1e293b;
+  padding: 1px 5px;
+  border-radius: 3px;
+  color: var(--accent-light);
+}
